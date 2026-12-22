@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 40 33% 97%;
+    --foreground: 336 9% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 336 9% 11%;
+    --primary: 340 53% 27%;
+    --primary-foreground: 40 43% 98%;
+    --secondary: 38 40% 52%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 34 25% 93%;
+    --muted-foreground: 334 5% 40%;
+    --accent: 340 42% 95%;
+    --accent-foreground: 340 53% 27%;
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 34 22% 88%;
+    --input: 34 20% 85%;
+    --ring: 340 53% 27%;
+    --radius: 0.75rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased selection:bg-wine-100 selection:text-wine-900;
+  }
+
+  h1, h2, h3, .font-display {
+    @apply font-serif tracking-tight;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .gold-divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent 0%, #B89352 50%, transparent 100%);
+  }
+}
