@@ -31,27 +31,25 @@ export default function VendorSubscriptionPage() {
   const { user, refreshUser } = useAuth();
   const [billing, setBilling] = useState('monthly');
   const [transactions, setTransactions] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [txLoading, setTxLoading] = useState(true);
   const [upgrading, setUpgrading] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
 
-  const loadData = async () => {
+  const loadTransactions = async () => {
+    setTxLoading(true);
     try {
-      await Promise.all([
-        refreshUser(),
-        api.get('/payments/my-transactions').then((r) => setTransactions(r.data?.transactions || [])),
-      ]);
+      const { data } = await api.get('/payments/my-transactions');
+      setTransactions(data?.transactions || []);
     } catch {
-      // handled gracefully
+      // ignore transient error; plans remain interactive
     } finally {
-      setLoading(false);
+      setTxLoading(false);
     }
   };
 
   useEffect(() => {
-    loadData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    loadTransactions();
   }, []);
 
   const isPremium = user?.subscriptionPlan === 'premium';
@@ -66,7 +64,7 @@ export default function VendorSubscriptionPage() {
         throw new Error('Stripe did not return a checkout URL.');
       }
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Unable to start Stripe Checkout.'));
+      toast.error(getErrorMessage(err, 'Unable to start Stripe Checkout. Please try again.'));
       setUpgrading(false);
     }
   };
@@ -77,15 +75,13 @@ export default function VendorSubscriptionPage() {
       const { data } = await api.post('/payments/cancel-subscription');
       toast.success(data?.message || 'Subscription cancelled successfully.');
       setCancelOpen(false);
-      await loadData();
+      await Promise.all([refreshUser(), loadTransactions()]);
     } catch (err) {
       toast.error(getErrorMessage(err, 'Failed to cancel subscription.'));
     } finally {
       setCancelling(false);
     }
   };
-
-  if (loading) return <PageLoader label="Loading subscription details..." />;
 
   return (
     <div className="space-y-8">
@@ -226,7 +222,9 @@ export default function VendorSubscriptionPage() {
           <CardDescription>Read-only record of your Stripe subscription sessions.</CardDescription>
         </CardHeader>
         <CardContent>
-          {transactions.length === 0 ? (
+          {txLoading ? (
+            <PageLoader label="Loading billing history..." className="py-8" />
+          ) : transactions.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">No transactions recorded yet.</p>
           ) : (
             <Table>

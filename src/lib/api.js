@@ -25,6 +25,7 @@ export function getStoredToken() {
 export const api = axios.create({
   baseURL: `${getApiBaseUrl()}/api`,
   withCredentials: true,
+  timeout: 20000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -37,6 +38,24 @@ api.interceptors.request.use((config) => {
   }
   return config;
 });
+
+// Retry idempotent GET requests once on transient network hiccups
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const config = error?.config;
+    const isNetworkErr = !error.response && (error.code === 'ERR_NETWORK' || error.code === 'ECONNABORTED');
+    if (config && isNetworkErr && config.method?.toLowerCase() === 'get' && !config._retried) {
+      config._retried = true;
+      await new Promise((r) => setTimeout(r, 400));
+      return api(config);
+    }
+    if (isNetworkErr) {
+      error.message = 'Unable to reach WedPlan server. Please check your internet connection and try again.';
+    }
+    return Promise.reject(error);
+  }
+);
 
 /**
  * Upload an image File securely via the Express backend ImgBB proxy.
