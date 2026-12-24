@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Check, Crown, Loader2, ShieldCheck } from 'lucide-react';
+import { Check, Crown, Loader2, ShieldCheck, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
@@ -10,6 +10,14 @@ import { StatusBadge } from '@/components/shared/StatusBadge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   Table,
   TableBody,
@@ -25,15 +33,26 @@ export default function VendorSubscriptionPage() {
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [upgrading, setUpgrading] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+
+  const loadData = async () => {
+    try {
+      await Promise.all([
+        refreshUser(),
+        api.get('/payments/my-transactions').then((r) => setTransactions(r.data?.transactions || [])),
+      ]);
+    } catch {
+      // handled gracefully
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    Promise.all([
-      refreshUser(),
-      api.get('/payments/my-transactions').then((r) => setTransactions(r.data?.transactions || [])),
-    ])
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [refreshUser]);
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const isPremium = user?.subscriptionPlan === 'premium';
 
@@ -49,6 +68,20 @@ export default function VendorSubscriptionPage() {
     } catch (err) {
       toast.error(getErrorMessage(err, 'Unable to start Stripe Checkout.'));
       setUpgrading(false);
+    }
+  };
+
+  const handleCancelSubscription = async () => {
+    setCancelling(true);
+    try {
+      const { data } = await api.post('/payments/cancel-subscription');
+      toast.success(data?.message || 'Subscription cancelled successfully.');
+      setCancelOpen(false);
+      await loadData();
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to cancel subscription.'));
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -153,9 +186,18 @@ export default function VendorSubscriptionPage() {
               ))}
             </ul>
             {isPremium ? (
-              <Button variant="outline" className="w-full" disabled>
-                Active until {user?.subscriptionExpiresAt ? formatDate(user.subscriptionExpiresAt) : 'Renewed'}
-              </Button>
+              <div className="space-y-2.5">
+                <Button variant="outline" className="w-full" disabled>
+                  Active until {user?.subscriptionExpiresAt ? formatDate(user.subscriptionExpiresAt) : 'Renewed'}
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="w-full text-red-600 hover:bg-red-50 hover:text-red-700"
+                  onClick={() => setCancelOpen(true)}
+                >
+                  <XCircle className="h-4 w-4" /> Cancel Subscription
+                </Button>
+              </div>
             ) : (
               <Button variant="gold" size="lg" className="w-full" disabled={upgrading} onClick={handleUpgrade}>
                 {upgrading ? (
@@ -201,7 +243,14 @@ export default function VendorSubscriptionPage() {
                   <TableRow key={tx._id}>
                     <TableCell className="capitalize font-medium">{tx.plan}</TableCell>
                     <TableCell className="font-serif font-bold">{formatCurrency(tx.amount, tx.currency || 'USD')}</TableCell>
-                    <TableCell><StatusBadge status={tx.status} /></TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5">
+                        <StatusBadge status={tx.status} />
+                        {tx.subscriptionCancelled && (
+                          <Badge variant="secondary" className="text-[10px]">Cancelled</Badge>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell className="text-muted-foreground">{formatDate(tx.createdAt)}</TableCell>
                   </TableRow>
                 ))}
@@ -210,6 +259,32 @@ export default function VendorSubscriptionPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Cancel Subscription Confirm Dialog */}
+      <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cancel Premium Subscription?</DialogTitle>
+            <DialogDescription>
+              Your Stripe subscription will be cancelled and your account will return to the <strong>Free Plan</strong> (maximum 3 active services) immediately. Existing published services remain safe, and you can upgrade again anytime.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCancelOpen(false)} disabled={cancelling}>
+              Keep Premium
+            </Button>
+            <Button variant="destructive" onClick={handleCancelSubscription} disabled={cancelling}>
+              {cancelling ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" /> Cancelling...
+                </>
+              ) : (
+                'Confirm Cancellation'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

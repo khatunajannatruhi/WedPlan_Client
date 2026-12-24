@@ -97,7 +97,16 @@ export default function AdminTransactionsPage() {
                     <TableCell className="font-serif font-bold text-wine-900">
                       {formatCurrency(tx.amount, tx.currency || 'USD')}
                     </TableCell>
-                    <TableCell><StatusBadge status={tx.status} /></TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5">
+                        <StatusBadge status={tx.status} />
+                        {tx.subscriptionCancelled && (
+                          <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                            Cancelled
+                          </span>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                       {formatDate(tx.createdAt)}
                     </TableCell>
