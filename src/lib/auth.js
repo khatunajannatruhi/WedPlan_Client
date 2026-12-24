@@ -6,6 +6,7 @@ const uri = process.env.MONGODB_URI;
 const dbName = process.env.MONGODB_DB_NAME || 'wedplan';
 
 let db = null;
+let mongoClient = null;
 if (
   uri &&
   !uri.includes('<db_username>') &&
@@ -13,20 +14,15 @@ if (
   !uri.includes('<password>')
 ) {
   try {
-    let client;
-    if (process.env.NODE_ENV === 'development') {
-      if (!global._wedplanMongoClient) {
-        global._wedplanMongoClient = new MongoClient(uri, {
-          serverSelectionTimeoutMS: 6000,
-        });
-      }
-      client = global._wedplanMongoClient;
-    } else {
-      client = new MongoClient(uri, {
-        serverSelectionTimeoutMS: 6000,
+    if (!globalThis._wedplanMongoClient) {
+      globalThis._wedplanMongoClient = new MongoClient(uri, {
+        serverSelectionTimeoutMS: 15000,
+        connectTimeoutMS: 15000,
+        maxPoolSize: 5,
       });
     }
-    db = client.db(dbName);
+    mongoClient = globalThis._wedplanMongoClient;
+    db = mongoClient.db(dbName);
   } catch (err) {
     console.error('MongoDB initialization error in Better Auth:', err);
   }
@@ -53,6 +49,11 @@ export const auth = betterAuth({
   ...(db ? { database: mongodbAdapter(db) } : {}),
   secret: process.env.BETTER_AUTH_SECRET || process.env.JWT_SECRET || 'wedplan_dev_secret_change_me',
   baseURL: appUrl,
+  rateLimit: {
+    enabled: true,
+    window: 60,
+    max: 60,
+  },
   trustedOrigins: [
     'http://localhost:3000',
     'http://127.0.0.1:3000',
