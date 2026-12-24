@@ -25,7 +25,7 @@ A refined, role-based wedding planning marketplace built with **Next.js 15**, **
 - **Client Repository**: https://github.com/khatunajannatruhi/WedPlan_Client
 - **Server Repository**: https://github.com/khatunajannatruhi/WedPlan_Server
 - **Live Website Link**: https://wed-plan-client-2wnu.vercel.app
-- **Server API Link**: https://wed-plan-server-uyn1.vercel.app
+- **Server API Link**: https://wed-plan-server-lemon.vercel.app
 
 ## Installation & Local Development
 
